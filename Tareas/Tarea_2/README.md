@@ -27,3 +27,5 @@ Aseg√∫rate de tener instalado **Node.js** y **npm**. Luego, desde la carpeta ra√
 npm install
 node server.js
 ```
+
+Abre el archivo main.htm en un navegador para empezar a Jugar.
