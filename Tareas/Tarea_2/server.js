@@ -183,23 +183,7 @@ server.on("connection", (socket) => {
           getSimbolosDisponible(),
         );
         break;
-      case "fin_partida":
-        // Aquí payload ES otro JSON distinto
-        mostrarGanador(payload.ganador);
-        break;
     }
-
-    // Reenviar el mensaje a todos los clientes conectados
-    /*server.clients.forEach((client) => {
-      if (client.readyState === WebSocket.OPEN) {
-        client.send(
-          JSON.stringify({
-            tipo: tipo,
-            payload: payload,
-          }),
-        );
-      }
-    });*/
   });
 
   // Detectar desconexión del cliente
