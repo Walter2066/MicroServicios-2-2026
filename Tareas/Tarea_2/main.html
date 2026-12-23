@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="css/styles.css" />
+    <title>Juego Tic Tac Toe</title>
+  </head>
+  <body>
+    <h1>Tic Tac Toe</h1>
+
+    <div class="container">
+      <h2 id="simboloSeleccionado"></h2>
+      <div class="board">
+        <div class="cell" id="1"></div>
+        <div class="cell" id="2"></div>
+        <div class="cell" id="3"></div>
+        <div class="cell" id="4"></div>
+        <div class="cell" id="5"></div>
+        <div class="cell" id="6"></div>
+        <div class="cell" id="7"></div>
+        <div class="cell" id="8"></div>
+        <div class="cell" id="9"></div>
+      </div>
+    </div>
+    <h3 id="textTurno"></h3>
+    <button onclick="reiniciarGame()">Reiniciar</button>
+    <div>
+      <h3>Selecciona un simbolo:</h3>
+      <label>
+        <input
+          type="radio"
+          name="personaje"
+          value="personaje-x"
+          onclick="elegirSimbolo()"
+        />
+        <span>Jugador X</span>
+      </label>
+
+      <label>
+        <input
+          type="radio"
+          name="personaje"
+          value="personaje-o"
+          onclick="elegirSimbolo()"
+        />
+        <span>Jugador O</span>
+      </label>
+    </div>
+
+    <ul id="messages"></ul>
+    <script>
+      const player = {
+        tipo: "player",
+        payload: { numeroCelda: null },
+      };
+
+      function agregarAtributos(obj, nuevosAtributos) {
+        Object.assign(obj, nuevosAtributos);
+      }
+
+      function textoSimboloSeleccionado(texto) {
+        const titulo = document.querySelector("#simboloSeleccionado");
+        if (texto === "") {
+          titulo.textContent = texto;
+        } else {
+          titulo.textContent = "Simbolo seleccionado: " + texto;
+        }
+      }
+
+      function textoMiTurno(turno, simbolo) {
+        const titulo = document.querySelector("#textTurno");
+        if (!turno && simbolo === "X") {
+          titulo.textContent = "Es turno del Jugador: O";
+        } else {
+          titulo.textContent = "Es turno del Jugador: X";
+        }
+      }
+
+      const cells = document.querySelectorAll(".cell");
+      cells.forEach((cell, index) => {
+        cell.addEventListener("click", function () {
+          if (player?.payload.simbolo) {
+            console.log("Click en casilla:", index);
+            player.payload.numeroCelda = index;
+            socket.send(JSON.stringify(player));
+          }
+        });
+      });
+
+      function renderTablero(tablero) {
+        const celdas = document.querySelectorAll(".cell");
+
+        celdas.forEach((celda, indice) => {
+          const valor = tablero[indice];
+
+          if (valor === 1) {
+            celda.textContent = "X";
+          } else if (valor === -1) {
+            celda.textContent = "O";
+          } else {
+            celda.textContent = "";
+          }
+        });
+      }
+
+      // Conectar al servidor WebSocket
+      const socket = new WebSocket("ws://localhost:8080");
+      socket.onopen = () => {
+        console.log("Conectado al servidor WebSocket");
+      };
+
+      // Función auxiliar en el cliente
+      function enviarAccion(tipo, payload) {
+        socket.send(JSON.stringify({ tipo, payload }));
+      }
+
+      function reiniciarGame() {
+        enviarAccion("reiniciar_game", { reiniciar: true });
+      }
+
+      function elegirSimbolo() {
+        const seleccionado = document.querySelector(
+          'input[name="personaje"]:checked',
+        );
+        socket.send(
+          JSON.stringify({
+            tipo: "Elegir simbolo",
+            payload: { simbolo: seleccionado.value },
+          }),
+        );
+      }
+      function actualizarInputRadio(payload) {
+        const personajeCruz = document.querySelector(
+          'input[value="personaje-x"]',
+        );
+        const personajeCirculo = document.querySelector(
+          'input[value="personaje-o"]',
+        );
+        if (payload.simbolo === "X") {
+          personajeCruz.checked = true;
+          personajeCruz.disabled = true;
+          personajeCirculo.disabled = true;
+        }
+        if (payload.simbolo === "O") {
+          personajeCirculo.checked = true;
+          personajeCruz.disabled = true;
+          personajeCirculo.disabled = true;
+        }
+      }
+
+      function actualizarElegirSimbolo(simbolosDisponibles) {
+        const personajeCruz = document.querySelector(
+          'input[value="personaje-x"]',
+        );
+        const personajeCirculo = document.querySelector(
+          'input[value="personaje-o"]',
+        );
+        if (!personajeCruz || !personajeCirculo) return;
+
+        const { cruz, circulo, simbolo } = simbolosDisponibles;
+
+        personajeCruz.checked = false;
+        personajeCirculo.checked = false;
+
+        personajeCruz.disabled = !cruz;
+        personajeCirculo.disabled = !circulo;
+
+        if (simbolo === "X") {
+          personajeCirculo.disabled = true;
+          if (cruz) personajeCruz.checked = true;
+        } else if (simbolo === "O") {
+          personajeCruz.disabled = true;
+          if (circulo) personajeCirculo.checked = true;
+        }
+      }
+
+      // Recibir mensajes del servidor
+      socket.onmessage = (event) => {
+        const { tipo, payload } = JSON.parse(event.data);
+
+        switch (tipo) {
+          case "simbolo_jugador":
+            actualizarInputRadio(payload);
+            agregarAtributos(player.payload, payload);
+            textoSimboloSeleccionado(payload.simbolo);
+            break;
+
+          case "actualizar_simbolos_disponibles":
+            actualizarElegirSimbolo(payload);
+            break;
+
+          case "cargando_tablero":
+            renderTablero(payload.tablero);
+            textoSimboloSeleccionado("");
+            console.log("Antes de agregar atributos: ", player);
+            agregarAtributos(player.payload, { simbolo: payload.simbolo });
+            console.log("Despues de agregar atributos: ", player);
+            const { simbolosDisponibles } = payload;
+            actualizarElegirSimbolo(simbolosDisponibles);
+
+            break;
+
+          case "frame_game":
+            const { tablero, simbolo, turno } = payload;
+            renderTablero(tablero);
+            textoMiTurno(turno, simbolo);
+            break;
+
+          case "ganador_game":
+            const { ganador, linea } = payload;
+            alert("El ganador es el simbolo : " + ganador);
+
+            break;
+        }
+
+        const li = document.createElement("li");
+        li.textContent = event.data;
+        document.getElementById("messages").appendChild(li);
+
+        const data = JSON.parse(event.data);
+      };
+    </script>
+  </body>
+</html>
